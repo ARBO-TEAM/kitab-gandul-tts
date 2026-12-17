@@ -63,3 +63,19 @@ python3 scripts/kitab_tts.py \
   --out-dir output_bulk/tts_wavs \
   --speaking-rate 0.92
 ```
+
+## Web UI (Bun Studio)
+
+Jalankan antarmuka web lokal menggunakan [Bun](https://bun.sh):
+
+```bash
+bun run start
+```
+
+Atau mode pengembangan dengan auto-reload:
+
+```bash
+bun run dev
+```
+
+Buka `http://localhost:3100` (atau atur port via `PORT=3200 bun run start`) untuk mengunggah PDF/foto kitab, memantau log pipeline WSL2 secara langsung, membaca hasil makna gandul, dan memutar audio Dual-TTS.

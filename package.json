@@ -1,0 +1,9 @@
+{
+  "name": "kitab-gandul-tts-web",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "start": "bun run web/server.ts",
+    "dev": "bun --watch web/server.ts"
+  }
+}

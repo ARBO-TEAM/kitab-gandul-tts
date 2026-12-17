@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Kitab Gandul TTS Studio</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Newsreader:opsz,wght@6..72,500;6..72,600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <header class="studio-header">
+    <div class="header-inner">
+      <div class="header-brand">
+        <span class="header-eyebrow">Naskah &amp; Suara Pesantren</span>
+        <h1>Kitab Gandul TTS Studio</h1>
+        <p class="header-subtitle">Pindai halaman kitab kuning menjadi matan Arab, makna gandul Jawa pesantren, dan audio Dual-TTS.</p>
+      </div>
+      <button type="button" id="load-sample-btn" class="btn-secondary">
+        Muat Contoh Syarah Ta'lim
+      </button>
+    </div>
+  </header>
+
+  <div class="studio-shell">
+    <aside class="control-rail" aria-label="Pengaturan Pipeline">
+      <form id="pipeline-form" class="control-form" novalidate>
+        <div class="field-group">
+          <span class="field-label">Berkas Kitab (PDF / Foto)</span>
+          <label for="file-input" id="dropzone" class="dropzone" tabindex="0">
+            <input
+              type="file"
+              id="file-input"
+              name="file"
+              accept=".pdf,.jpg,.jpeg,.png,.webp"
+              class="sr-only"
+            >
+            <span class="dropzone-title" id="file-label">Pilih atau seret berkas ke sini</span>
+            <span class="dropzone-hint">Mendukung .pdf, .jpg, .jpeg, .png, .webp</span>
+          </label>
+        </div>
+
+        <div class="field-row">
+          <div class="field-group">
+            <label for="pages-input" class="field-label">Halaman PDF (opsional)</label>
+            <input
+              type="text"
+              id="pages-input"
+              name="pages"
+              placeholder="cth. 10 atau 10-12"
+              autocomplete="off"
+            >
+          </div>
+
+          <div class="field-group">
+            <label for="max-clauses-input" class="field-label">Maks. Klausa / Hal.</label>
+            <input
+              type="number"
+              id="max-clauses-input"
+              name="maxClauses"
+              value="8"
+              min="0"
+              max="100"
+            >
+          </div>
+        </div>
+
+        <div class="field-group">
+          <label for="tts-rate-input" class="field-label">
+            Kecepatan Bicara TTS (<span id="tts-rate-value">0.92</span>x)
+          </label>
+          <input
+            type="range"
+            id="tts-rate-input"
+            name="ttsRate"
+            min="0.7"
+            max="1.2"
+            step="0.02"
+            value="0.92"
+          >
+        </div>
+
+        <label class="checkbox-row" for="enable-tts-input">
+          <input type="checkbox" id="enable-tts-input" name="enableTts" checked>
+          <span>Aktifkan Audio Dual-TTS Jawa-Arab</span>
+        </label>
+
+        <button type="submit" id="run-btn" class="btn-primary">
+          Jalankan Pipeline
+        </button>
+      </form>
+
+      <section class="log-drawer" aria-label="Status dan Log Pipeline">
+        <div class="log-header">
+          <span class="log-title">Log Eksekusi</span>
+          <span id="status-badge" class="status-badge status-idle">Siap</span>
+        </div>
+        <pre id="live-logs" class="log-output" aria-live="polite">Menunggu berkas atau contoh Syarah Ta'lim...</pre>
+      </section>
+    </aside>
+
+    <main class="reading-folio" id="reading-folio">
+      <section id="empty-state" class="folio-state folio-empty">
+        <span class="folio-kicker">Alur Kerja 3 Tahap</span>
+        <h2>Siap Membaca &amp; Memaknai Kitab Kuning</h2>
+        <p class="folio-lead">
+          Unggah pindaian halaman kitab atau PDF di panel kiri, lalu jalankan pipeline lokal untuk menghasilkan teks Arab, makna gandul Jawa, dan audio dwibahasa.
+        </p>
+        <ol class="pipeline-steps">
+          <li>
+            <strong>1. Waraqa OCR</strong>
+            <span>Mengekstrak teks Arab per halaman dari berkas PDF atau foto kitab secara paralel.</span>
+          </li>
+          <li>
+            <strong>2. Gemma 4 Makna Gandul</strong>
+            <span>Memecah klausa Arab dan menerjemahkannya ke format makna gandul Jawa pesantren.</span>
+          </li>
+          <li>
+            <strong>3. Dual-TTS Jawa + Arab</strong>
+            <span>Menyintesis bacaan matan Arab beserta makna gandul Jawa menjadi berkas audio WAV 16 kHz.</span>
+          </li>
+        </ol>
+        <div class="empty-actions">
+          <button type="button" id="empty-sample-btn" class="btn-secondary">
+            Muat Contoh Syarah Ta'lim
+          </button>
+        </div>
+      </section>
+
+      <section id="loading-state" class="folio-state folio-loading" hidden>
+        <div class="loading-bar" aria-hidden="true">
+          <div class="loading-bar-fill"></div>
+        </div>
+        <h2>Sedang Memproses Kitab...</h2>
+        <p class="folio-lead">Pipeline sedang menjalankan OCR, pemaknaan Gemma 4, dan sintesis audio di WSL2. Pantau kemajuan pada panel log.</p>
+        <pre id="folio-live-tail" class="folio-log-tail" aria-live="polite"></pre>
+      </section>
+
+      <section id="error-state" class="folio-state folio-error" hidden>
+        <span class="folio-kicker error-kicker">Eksekusi Gagal</span>
+        <h2>Terjadi Kendala Saat Memproses</h2>
+        <p id="error-message" class="error-text"></p>
+        <button type="button" id="error-reset-btn" class="btn-secondary">Kembali</button>
+      </section>
+
+      <section id="result-state" class="folio-results" hidden></section>
+    </main>
+  </div>
+
+  <script src="/app.js" defer></script>
+</body>
+</html>

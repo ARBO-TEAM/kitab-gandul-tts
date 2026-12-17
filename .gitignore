@@ -6,3 +6,5 @@ models/
 *.pdf
 __pycache__/
 .venv/
+web/uploads/
+node_modules/

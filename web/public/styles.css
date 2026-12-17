@@ -798,8 +798,17 @@ input[type="range"] {
 
 .gandul-pair-footer {
   display: flex;
-  justify-content: flex-end;
+  justify-content: space-between;
+  align-items: center;
   margin-top: 0.55rem;
+}
+
+.clause-num {
+  font-size: 0.74rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--accent-gold);
 }
 
 .ocr-raw {

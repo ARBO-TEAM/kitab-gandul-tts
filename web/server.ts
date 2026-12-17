@@ -174,9 +174,11 @@ function serveWavWithRange(req: Request, filePath: string): Response {
 }
 
 function appendLogs(job: JobState, chunk: string): void {
-  const lines = chunk.split(/\r?\n/);
-  for (const line of lines) {
-    if (line.length === 0) continue;
+  const lines = chunk.split(/\n/);
+  for (const rawLine of lines) {
+    const line = rawLine.split("\r").pop()?.trim() ?? "";
+    if (!line) continue;
+    if (/Loading weights:.*\d+%/.test(line) || /\d+it\/s\]/.test(line)) continue;
     job.logs.push(line);
   }
   if (job.logs.length > MAX_LOG_LINES) {

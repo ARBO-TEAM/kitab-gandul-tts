@@ -28,6 +28,21 @@ const resultState = document.getElementById("result-state");
 let selectedFile = null;
 let pollTimer = null;
 
+function formatPageTitle(raw, index) {
+  if (!raw) return `Halaman ${index + 1}`;
+  let clean = String(raw).replace(/^[0-9a-f]{8}_/i, "");
+  let pageLabel = "";
+  const pageMatch = clean.match(/_p(\d+)$/i);
+  if (pageMatch) {
+    pageLabel = ` · Hal. ${Number(pageMatch[1])}`;
+    clean = clean.slice(0, pageMatch.index);
+  }
+  clean = clean.replace(/^\d+_/, "").replace(/[_-]+/g, " ").trim();
+  if (!clean) return `Halaman ${index + 1}`;
+  const titled = clean.replace(/\b\w/g, (ch) => ch.toUpperCase());
+  return `${titled}${pageLabel}`;
+}
+
 function setStatus(status, label) {
   statusBadge.className = `status-badge status-${status}`;
   statusBadge.textContent = label;
@@ -216,7 +231,7 @@ function renderResults(results, audioFiles, baseAudioUrl) {
 
     const title = document.createElement("h2");
     title.className = "page-title";
-    title.textContent = page.image || `Halaman ${index + 1}`;
+    title.textContent = formatPageTitle(page.image, index);
     header.appendChild(title);
 
     const headerMeta = document.createElement("div");
@@ -338,7 +353,7 @@ function renderResults(results, audioFiles, baseAudioUrl) {
       emptyNote.textContent = "Tidak ada klausa makna gandul untuk halaman ini.";
       gandulPanel.appendChild(emptyNote);
     } else {
-      pairs.forEach((pair) => {
+      pairs.forEach((pair, pairIdx) => {
         const card = document.createElement("div");
         card.className = "gandul-pair";
 
@@ -354,6 +369,10 @@ function renderResults(results, audioFiles, baseAudioUrl) {
 
         const footer = document.createElement("div");
         footer.className = "gandul-pair-footer";
+        const clauseNum = document.createElement("span");
+        clauseNum.className = "clause-num";
+        clauseNum.textContent = `Klausa ${String(pairIdx + 1).padStart(2, "0")}`;
+        footer.appendChild(clauseNum);
         const copyBtn = document.createElement("button");
         copyBtn.type = "button";
         copyBtn.className = "btn-copy btn-copy-compact";

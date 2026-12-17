@@ -1,0 +1,212 @@
+<!doctype html>
+<html>
+<head><meta charset="utf-8"><title>02 Studio UI - Kitab Gandul TTS Studio</title></head>
+<body style="margin:0;background:#1B5E3A"><canvas id="c"></canvas>
+<script src="lib.js"></script>
+<script>
+let uiEmpty = null;
+loadImg('../assets/ui_empty.png').then(img => { uiEmpty = img; });
+
+function drawBrowserFrame(x, y, w, h) {
+  ctx.save();
+  ctx.shadowColor = 'rgba(14, 24, 18, 0.45)';
+  ctx.shadowBlur = 46;
+  ctx.shadowOffsetY = 22;
+  roundRectPath(ctx, x, y, w, h, 20);
+  ctx.fillStyle = PARCHMENT;
+  ctx.fill();
+  ctx.restore();
+
+  ctx.save();
+  roundRectPath(ctx, x, y, w, h, 20);
+  ctx.strokeStyle = BORDER;
+  ctx.lineWidth = 2;
+  ctx.stroke();
+
+  const barH = 44;
+  ctx.beginPath();
+  ctx.moveTo(x, y + barH);
+  ctx.lineTo(x + w, y + barH);
+  ctx.strokeStyle = BORDER;
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+
+  const dots = ['#D96B52', '#D4A853', '#4A8C66'];
+  dots.forEach((col, i) => {
+    ctx.beginPath();
+    ctx.arc(x + 24 + i * 20, y + barH / 2, 6, 0, Math.PI * 2);
+    ctx.fillStyle = col;
+    ctx.fill();
+  });
+
+  roundRectPath(ctx, x + w / 2 - 170, y + 9, 340, 26, 13);
+  ctx.fillStyle = SUBTLE;
+  ctx.fill();
+  ctx.fillStyle = GOLD;
+  ctx.font = `600 14px ${FONT}`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('kitab-gandul-tts · studio', x + w / 2, y + barH / 2 + 1);
+  ctx.restore();
+}
+
+const CALLOUTS = [
+  {
+    start: 0.5, end: 3.0,
+    title: '1. Unggah PDF atau Foto Kitab',
+    sub: 'Pilih halaman tertentu, misal 10-12'
+  },
+  {
+    start: 3.0, end: 5.5,
+    title: '2. Atur Klausa & Kecepatan',
+    sub: 'Slider TTS 0.7x sampai 1.2x'
+  },
+  {
+    start: 5.5, end: 7.4,
+    title: '3. 100% Lokal & Spesimen Naskah',
+    sub: 'Waraqa CPU + Gemma 4 v3'
+  }
+];
+
+scene(10.0, t => {
+  const grad = ctx.createRadialGradient(W * 0.65, H * 0.45, 120, W * 0.5, H * 0.5, 1280);
+  grad.addColorStop(0, '#227247');
+  grad.addColorStop(1, '#14472B');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, W, H);
+
+  const pBadge = ease(prog(t, 0.12, 0.55));
+  ctx.save();
+  ctx.globalAlpha = pBadge;
+  drawPill(ctx, 'TAHAP 1 · STUDIO INPUT', 90, 118 + (1 - pBadge) * 16, GOLD_LIGHT, INK, `700 22px ${FONT}`, 22, 11);
+  ctx.restore();
+
+  const pH1 = ease(prog(t, 0.22, 0.75));
+  const pH2 = ease(prog(t, 0.34, 0.9));
+  ctx.save();
+  ctx.fillStyle = PARCHMENT;
+  ctx.font = `700 50px ${SERIF}`;
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'alphabetic';
+  ctx.globalAlpha = pH1;
+  ctx.fillText('Kontrol Penuh,', 90, 234 + (1 - pH1) * 20);
+  ctx.globalAlpha = pH2;
+  ctx.fillText('Proses Lokal', 90, 298 + (1 - pH2) * 20);
+  ctx.restore();
+
+  CALLOUTS.forEach((item, i) => {
+    const appear = ease(prog(t, item.start - 0.15, item.start + 0.35));
+    if (appear <= 0) return;
+
+    const actIn = smoothstep(prog(t, item.start, item.start + 0.3));
+    const actOut = i < 2 ? smoothstep(prog(t, item.end - 0.2, item.end + 0.15)) : 0;
+    const active = clamp(actIn * (1 - actOut));
+
+    const cx = 90;
+    const cy = 362 + i * 184 + (1 - appear) * 20;
+    const cw = 540;
+    const ch = 152;
+
+    ctx.save();
+    ctx.globalAlpha = appear * (0.58 + 0.42 * active);
+
+    roundRectPath(ctx, cx, cy, cw, ch, 18);
+    ctx.fillStyle = active > 0.35 ? PARCHMENT : 'rgba(251, 247, 238, 0.12)';
+    ctx.fill();
+    ctx.strokeStyle = active > 0.35 ? GOLD_LIGHT : 'rgba(216, 205, 185, 0.35)';
+    ctx.lineWidth = active > 0.35 ? 3 : 1.5;
+    ctx.stroke();
+
+    if (active > 0.05) {
+      roundRectPath(ctx, cx + 16, cy + 28, 6, ch - 56, 3);
+      ctx.fillStyle = GOLD_LIGHT;
+      ctx.globalAlpha = appear * active;
+      ctx.fill();
+    }
+
+    ctx.globalAlpha = appear;
+    ctx.fillStyle = active > 0.35 ? INK : PARCHMENT;
+    ctx.font = `700 25px ${FONT}`;
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'top';
+    ctx.fillText(item.title, cx + 38, cy + 36);
+
+    ctx.fillStyle = active > 0.35 ? GOLD : BORDER;
+    ctx.font = `500 21px ${FONT}`;
+    ctx.fillText(item.sub, cx + 38, cy + 84);
+    ctx.restore();
+  });
+
+  const bx = 685, by = 148, bw = 1145, bh = 760, barH = 44;
+  const slideIn = ease(prog(t, 0.2, 0.95));
+  const frameX = bx + (1 - slideIn) * 140;
+
+  ctx.save();
+  ctx.globalAlpha = clamp(slideIn * 1.4);
+  drawBrowserFrame(frameX, by, bw, bh);
+
+  const vpX = frameX, vpY = by + barH, vpW = bw, vpH = bh - barH;
+  ctx.save();
+  ctx.beginPath();
+  ctx.moveTo(vpX, vpY);
+  ctx.lineTo(vpX + vpW, vpY);
+  ctx.lineTo(vpX + vpW, vpY + vpH - 20);
+  ctx.arcTo(vpX + vpW, vpY + vpH, vpX + vpW - 20, vpY + vpH, 20);
+  ctx.lineTo(vpX + 20, vpY + vpH);
+  ctx.arcTo(vpX, vpY + vpH, vpX, vpY + vpH - 20, 20);
+  ctx.closePath();
+  ctx.clip();
+
+  if (uiEmpty) {
+    const p1 = smoothstep(prog(t, 0.45, 1.15));
+    const p2 = smoothstep(prog(t, 2.85, 3.65));
+    const p3 = smoothstep(prog(t, 5.35, 6.2));
+
+    const zoom = 1.0 + 0.55 * p1 + 0.10 * p2 - 0.52 * p3;
+    const shiftX = 0.02 * p1 + 0.01 * p2 + 0.65 * p3;
+    const shiftY = 0.18 * p1 + 0.34 * p2 - 0.24 * p3;
+
+    const drawW = vpW * zoom;
+    const drawH = vpH * zoom;
+    const ox = vpX - (drawW - vpW) * clamp(shiftX);
+    const oy = vpY - (drawH - vpH) * clamp(shiftY);
+
+    ctx.drawImage(uiEmpty, ox, oy, drawW, drawH);
+
+    const sx = drawW / uiEmpty.width;
+    const sy = drawH / uiEmpty.height;
+
+    const zones = [
+      { x: 64, y: 162, w: 332, h: 224, a: smoothstep(prog(t, 0.6, 0.95)) * (1 - smoothstep(prog(t, 2.75, 3.05))) },
+      { x: 64, y: 386, w: 332, h: 162, a: smoothstep(prog(t, 3.05, 3.4)) * (1 - smoothstep(prog(t, 5.25, 5.55))) },
+      { x: 428, y: 164, w: 944, h: 572, a: smoothstep(prog(t, 5.55, 5.95)) * (1 - smoothstep(prog(t, 7.1, 7.4))) }
+    ];
+
+    zones.forEach(z => {
+      if (z.a <= 0.01) return;
+      const pulse = 0.85 + 0.15 * Math.sin(t * 4.5);
+      ctx.save();
+      ctx.globalAlpha = z.a * pulse;
+      roundRectPath(ctx, ox + z.x * sx, oy + z.y * sy, z.w * sx, z.h * sy, 14);
+      ctx.strokeStyle = GOLD_LIGHT;
+      ctx.lineWidth = 4;
+      ctx.stroke();
+      ctx.fillStyle = 'rgba(212, 168, 83, 0.10)';
+      ctx.fill();
+      ctx.restore();
+    });
+  }
+  ctx.restore();
+  ctx.restore();
+
+  const curtain = easeInOutCubic(prog(t, 9.3, 10.0));
+  if (curtain > 0) {
+    ctx.save();
+    ctx.fillStyle = PARCHMENT;
+    ctx.fillRect(W * (1 - curtain), 0, W * curtain + 2, H);
+    ctx.restore();
+  }
+});
+</script>
+</body>
+</html>

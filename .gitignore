@@ -3,7 +3,9 @@ models/
 *.gguf
 *.onnx
 *.wav
+*.mp4
 *.pdf
+promo_video/audit_stills*/
 __pycache__/
 .venv/
 web/uploads/

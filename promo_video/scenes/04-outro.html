@@ -1,0 +1,103 @@
+<!doctype html>
+<html>
+<head><meta charset="utf-8"><title>04 Outro - Kitab Gandul TTS Studio</title></head>
+<body style="margin:0;background:#1E1B16"><canvas id="c"></canvas>
+<script src="lib.js"></script>
+<script>
+function drawGoldDoubleRule(p) {
+  if (p <= 0) return;
+  const x = 64, y = 56, w = W - 128, h = H - 112;
+  ctx.save();
+  ctx.strokeStyle = GOLD_LIGHT;
+  ctx.globalAlpha = 0.85 * p;
+  ctx.lineWidth = 2.5;
+  ctx.strokeRect(x, y, w, h);
+
+  ctx.globalAlpha = 0.4 * p;
+  ctx.lineWidth = 1.5;
+  ctx.strokeRect(x + 14, y + 14, w - 28, h - 28);
+  ctx.restore();
+}
+
+scene(4.0, t => {
+  ctx.fillStyle = INK;
+  ctx.fillRect(0, 0, W, H);
+
+  ctx.save();
+  const push = 1 + 0.018 * smoothstep(prog(t, 0, 2.0));
+  ctx.translate(W / 2, H / 2);
+  ctx.scale(push, push);
+  ctx.translate(-W / 2, -H / 2);
+
+  drawGoldDoubleRule(ease(prog(t, 0.05, 0.75)));
+
+  const pEye = ease(prog(t, 0.15, 0.65));
+  ctx.save();
+  ctx.globalAlpha = pEye;
+  ctx.fillStyle = GOLD_LIGHT;
+  ctx.font = `700 24px ${FONT}`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('TERSEDIA  OPEN  SOURCE', W / 2, 316 + (1 - pEye) * 16);
+  ctx.restore();
+
+  const pHead = ease(prog(t, 0.3, 0.95));
+  ctx.save();
+  ctx.globalAlpha = pHead;
+  ctx.fillStyle = PARCHMENT;
+  ctx.font = `700 84px ${SERIF}`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('Kitab Gandul TTS Studio', W / 2, 434 + (1 - pHead) * 24);
+  ctx.restore();
+
+  const pTag = ease(prog(t, 0.65, 1.25));
+  ctx.save();
+  ctx.globalAlpha = pTag;
+  ctx.fillStyle = BORDER;
+  ctx.font = `400 32px ${FONT}`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('Open Source · Bun + Waraqa + Gemma 4 v3', W / 2, 534 + (1 - pTag) * 18);
+  ctx.restore();
+
+  const rawPill = prog(t, 1.0, 1.65);
+  const pPill = rawPill > 0 ? easeOutBack(rawPill) : 0;
+  if (rawPill > 0) {
+    const repo = 'github.com/ARBO-TEAM/kitab-gandul-tts';
+    const font = `700 30px ${FONT}`;
+    ctx.save();
+    ctx.font = font;
+    const tw = ctx.measureText(repo).width;
+    const pw = Math.ceil(tw + 64);
+    const px = (W - pw) / 2;
+    const py = 640;
+    const scale = 0.88 + 0.12 * pPill;
+    ctx.globalAlpha = clamp(rawPill * 2);
+    ctx.translate(W / 2, py + 30);
+    ctx.scale(scale, scale);
+    ctx.translate(-W / 2, -(py + 30));
+    const { w, h } = drawPill(ctx, repo, px, py, EMERALD, PARCHMENT, font, 32, 16, GOLD_LIGHT);
+
+    const sheen = prog(t, 2.05, 3.35);
+    if (sheen > 0 && sheen < 1) {
+      ctx.save();
+      roundRectPath(ctx, px, py, w, h, h / 2);
+      ctx.clip();
+      const sx = px - 120 + (w + 240) * easeInOutCubic(sheen);
+      const grad = ctx.createLinearGradient(sx - 60, py, sx + 60, py + h);
+      grad.addColorStop(0, 'rgba(251, 247, 238, 0)');
+      grad.addColorStop(0.5, 'rgba(251, 247, 238, 0.22)');
+      grad.addColorStop(1, 'rgba(251, 247, 238, 0)');
+      ctx.fillStyle = grad;
+      ctx.fillRect(px, py, w, h);
+      ctx.restore();
+    }
+    ctx.restore();
+  }
+
+  ctx.restore();
+});
+</script>
+</body>
+</html>

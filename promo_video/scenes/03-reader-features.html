@@ -1,0 +1,167 @@
+<!doctype html>
+<html>
+<head><meta charset="utf-8"><title>03 Reader Features - Kitab Gandul TTS Studio</title></head>
+<body style="margin:0;background:#FBF7EE"><canvas id="c"></canvas>
+<script src="lib.js"></script>
+<script>
+let uiResult = null;
+loadImg('../assets/ui_result.png').then(img => { uiResult = img; });
+
+function drawCard(x, y, w, h, bg = PARCHMENT, borderCol = BORDER, lineW = 2) {
+  ctx.save();
+  ctx.shadowColor = 'rgba(30, 27, 22, 0.10)';
+  ctx.shadowBlur = 32;
+  ctx.shadowOffsetY = 12;
+  roundRectPath(ctx, x, y, w, h, 20);
+  ctx.fillStyle = bg;
+  ctx.fill();
+  ctx.restore();
+
+  ctx.save();
+  roundRectPath(ctx, x, y, w, h, 20);
+  ctx.strokeStyle = borderCol;
+  ctx.lineWidth = lineW;
+  ctx.stroke();
+  ctx.restore();
+}
+
+const FEATURES = [
+  {
+    start: 0.5, end: 2.7,
+    tag: 'FITUR 01 · TIPOGRAFI',
+    title: 'Matan Arab Amiri',
+    desc: 'Rata kanan, harakat jelas dan nyaman dibaca.',
+    type: 'arabic'
+  },
+  {
+    start: 2.7, end: 4.9,
+    tag: 'FITUR 02 · MAKNA GANDUL',
+    title: "Sorot Tetenger I'rab",
+    desc: 'Penanda struktur makna pesantren otomatis.',
+    type: 'tetenger'
+  },
+  {
+    start: 4.9, end: 6.9,
+    tag: 'FITUR 03 · EKSPOR CEPAT',
+    title: 'Salin & Unduh WAV',
+    desc: 'Salin per klausa, salin semua, tab OCR mentah.',
+    type: 'actions'
+  }
+];
+
+scene(9.5, t => {
+  ctx.fillStyle = PARCHMENT;
+  ctx.fillRect(0, 0, W, H);
+
+  const pTop = ease(prog(t, 0.08, 0.5));
+  ctx.save();
+  ctx.globalAlpha = pTop;
+  drawPill(ctx, 'TAHAP 2 · HASIL & PEMBACA KITAB', 80, 44 + (1 - pTop) * 12, EMERALD, PARCHMENT, `700 22px ${FONT}`, 22, 11);
+  ctx.fillStyle = GOLD;
+  ctx.font = `600 24px ${FONT}`;
+  ctx.textAlign = 'right';
+  ctx.textBaseline = 'middle';
+  ctx.fillText("Syarah Ta'lim al-Muta'allim · Hal. 15", 1840, 68 + (1 - pTop) * 12);
+  ctx.restore();
+
+  const sx = 80, sy = 124, sw = 1140, sh = 890;
+  const pLeft = ease(prog(t, 0.12, 0.68));
+  ctx.save();
+  ctx.globalAlpha = pLeft;
+  const cardY = sy + (1 - pLeft) * 22;
+  drawCard(sx, cardY, sw, sh, PARCHMENT, BORDER);
+
+  ctx.save();
+  roundRectPath(ctx, sx + 2, cardY + 2, sw - 4, sh - 4, 18);
+  ctx.clip();
+  if (uiResult) {
+    const scale = sw / 990;
+    const drawW = uiResult.width * scale;
+    const drawH = uiResult.height * scale;
+    const pan = smoothstep(prog(t, 0.6, 8.4));
+    const ox = sx - 410 * scale;
+    const oy = cardY - (135 + 265 * pan) * scale;
+    ctx.drawImage(uiResult, ox, oy, drawW, drawH);
+  }
+  ctx.restore();
+  ctx.restore();
+
+  const ax = 1265, ay = 124, aw = 575;
+  FEATURES.forEach((f, i) => {
+    const appear = ease(prog(t, f.start - 0.2, f.start + 0.35));
+    if (appear <= 0) return;
+
+    const actIn = smoothstep(prog(t, f.start, f.start + 0.3));
+    const actOut = i < 2 ? smoothstep(prog(t, f.end - 0.2, f.end + 0.15)) : 0;
+    const active = clamp(actIn * (1 - actOut));
+
+    const fy = ay + i * 304 + (1 - appear) * 20;
+    const fh = 278;
+
+    ctx.save();
+    ctx.globalAlpha = appear * (0.55 + 0.45 * active);
+    drawCard(ax, fy, aw, fh, active > 0.35 ? PARCHMENT : SUBTLE, active > 0.35 ? EMERALD : BORDER, active > 0.35 ? 3 : 1.5);
+
+    ctx.fillStyle = active > 0.35 ? EMERALD : GOLD;
+    ctx.font = `700 16px ${FONT}`;
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'top';
+    ctx.fillText(f.tag, ax + 32, fy + 28);
+
+    ctx.fillStyle = INK;
+    ctx.font = `700 32px ${SERIF}`;
+    ctx.fillText(f.title, ax + 32, fy + 58);
+
+    ctx.fillStyle = GOLD;
+    ctx.font = `500 20px ${FONT}`;
+    ctx.fillText(f.desc, ax + 32, fy + 106);
+
+    if (f.type === 'arabic') {
+      roundRectPath(ctx, ax + 32, fy + 154, aw - 64, 90, 14);
+      ctx.fillStyle = SUBTLE;
+      ctx.fill();
+      ctx.strokeStyle = BORDER;
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+
+      ctx.fillStyle = INK;
+      ctx.font = `700 30px ${ARABIC}`;
+      ctx.textAlign = 'right';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('فَإِنَّهُ وَاقِعٌ فِي جَمِيعِ الْأَحْوَالِ', ax + aw - 52, fy + 199);
+    } else if (f.type === 'tetenger') {
+      const tokens = ['utawi', 'iku', 'sapa', 'ing dalem'];
+      let tx = ax + 32;
+      const ty = fy + 168;
+      tokens.forEach(tok => {
+        const res = drawPill(ctx, tok, tx, ty, '#EFE4CF', GOLD, `700 21px ${FONT}`, 18, 10, BORDER);
+        tx += res.w + 12;
+      });
+    } else if (f.type === 'actions') {
+      const btns = [
+        { label: 'Salin', bg: SUBTLE, fg: INK, border: BORDER },
+        { label: 'Salin Semua', bg: SUBTLE, fg: INK, border: BORDER },
+        { label: 'Unduh .wav', bg: EMERALD, fg: PARCHMENT, border: EMERALD }
+      ];
+      let bx = ax + 32;
+      const by = fy + 168;
+      btns.forEach(b => {
+        const res = drawPill(ctx, b.label, bx, by, b.bg, b.fg, `700 20px ${FONT}`, 18, 10, b.border);
+        bx += res.w + 12;
+      });
+    }
+    ctx.restore();
+  });
+
+  const wipe = easeInOutCubic(prog(t, 8.9, 9.5));
+  if (wipe > 0) {
+    ctx.save();
+    ctx.globalAlpha = wipe;
+    ctx.fillStyle = SUBTLE;
+    ctx.fillRect(0, 0, W, H);
+    ctx.restore();
+  }
+});
+</script>
+</body>
+</html>

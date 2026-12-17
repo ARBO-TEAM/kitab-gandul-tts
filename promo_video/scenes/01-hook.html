@@ -1,0 +1,113 @@
+<!doctype html>
+<html>
+<head><meta charset="utf-8"><title>01 Hook - Kitab Gandul TTS Studio</title></head>
+<body style="margin:0;background:#FBF7EE"><canvas id="c"></canvas>
+<script src="lib.js"></script>
+<script>
+function drawDoubleRule(p) {
+  if (p <= 0) return;
+  const x = 56, y = 48, w = W - 112, h = H - 96;
+  const perim = 2 * (w + h);
+  ctx.save();
+  ctx.strokeStyle = BORDER;
+  ctx.lineWidth = 2.5;
+  ctx.setLineDash([perim * p, perim]);
+  ctx.strokeRect(x, y, w, h);
+
+  const p2 = clamp((p - 0.15) / 0.85);
+  if (p2 > 0) {
+    const x2 = x + 14, y2 = y + 14, w2 = w - 28, h2 = h - 28;
+    const perim2 = 2 * (w2 + h2);
+    ctx.strokeStyle = GOLD;
+    ctx.globalAlpha = 0.45 * p2;
+    ctx.lineWidth = 1.5;
+    ctx.setLineDash([perim2 * p2, perim2]);
+    ctx.strokeRect(x2, y2, w2, h2);
+  }
+  ctx.restore();
+}
+
+function drawWords(words, y, font, baseStart, step, dur, t) {
+  ctx.save();
+  ctx.font = font;
+  ctx.textBaseline = 'alphabetic';
+  const spaceW = ctx.measureText(' ').width;
+  const widths = words.map(w => ctx.measureText(w.text).width);
+  const totalW = widths.reduce((a, b) => a + b, 0) + spaceW * (words.length - 1);
+  let x = (W - totalW) / 2;
+
+  words.forEach((w, i) => {
+    const p = ease(prog(t, baseStart + i * step, baseStart + i * step + dur));
+    ctx.globalAlpha = p;
+    ctx.fillStyle = w.color || INK;
+    ctx.fillText(w.text, x, y + (1 - p) * 28);
+    x += widths[i] + spaceW;
+  });
+  ctx.restore();
+}
+
+scene(8.0, t => {
+  ctx.fillStyle = PARCHMENT;
+  ctx.fillRect(0, 0, W, H);
+
+  ctx.save();
+  const push = 1 + 0.025 * smoothstep(prog(t, 0, 8.0));
+  ctx.translate(W / 2, H / 2);
+  ctx.scale(push, push);
+  ctx.translate(-W / 2, -H / 2);
+
+  drawDoubleRule(easeInOutCubic(prog(t, 0.1, 1.0)));
+
+  const pEye = ease(prog(t, 0.25, 0.8));
+  ctx.save();
+  ctx.globalAlpha = pEye;
+  ctx.fillStyle = GOLD;
+  ctx.font = `700 24px ${FONT}`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('NASKAH  &  SUARA  PESANTREN', W / 2, 232 + (1 - pEye) * 16);
+  ctx.restore();
+
+  const pArab = ease(prog(t, 0.4, 1.05));
+  ctx.save();
+  ctx.globalAlpha = pArab;
+  ctx.fillStyle = EMERALD;
+  ctx.font = `700 72px ${ARABIC}`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('تَعْلِيمُ الْمُتَعَلِّمِ', W / 2, 336 + (1 - pArab) * 20);
+  ctx.restore();
+
+  drawWords(
+    [{ text: 'Kitab' }, { text: 'Kuning' }],
+    528, `700 106px ${SERIF}`, 0.55, 0.16, 0.55, t
+  );
+  drawWords(
+    [{ text: 'ke' }, { text: 'Suara' }, { text: 'Jawa', color: EMERALD }],
+    654, `700 106px ${SERIF}`, 0.88, 0.15, 0.55, t
+  );
+
+  const pSub = ease(prog(t, 1.45, 2.1));
+  ctx.save();
+  ctx.globalAlpha = pSub;
+  const subText = 'Pindai PDF  ·  Makna Gandul  ·  Dual-TTS Lokal';
+  ctx.font = `600 28px ${FONT}`;
+  const pillW = Math.ceil(ctx.measureText(subText).width + 56);
+  drawPill(ctx, subText, (W - pillW) / 2, 742 + (1 - pSub) * 18, SUBTLE, GOLD, `600 28px ${FONT}`, 28, 14, BORDER);
+  ctx.restore();
+
+  ctx.restore();
+
+  const wipe = easeInOutCubic(prog(t, 7.2, 8.0));
+  if (wipe > 0) {
+    ctx.save();
+    ctx.fillStyle = EMERALD;
+    ctx.beginPath();
+    ctx.arc(W / 2, H / 2, 1320 * wipe, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+});
+</script>
+</body>
+</html>

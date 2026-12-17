@@ -1,0 +1,22 @@
+{
+  "fps": 30,
+  "scenes": [
+    "scenes/01-hook.html",
+    "scenes/02-studio-ui.html",
+    "scenes/03-reader-features.html",
+    "scenes/04-dual-tts-demo.html",
+    "scenes/05-outro.html"
+  ],
+  "audio": [
+    { "file": "audio/musik_loop.wav", "start": 0, "volume": 0.13 },
+    { "file": "audio/vo_01_hook.wav", "start": 0.3, "volume": 0.95 },
+    { "file": "audio/whoosh.wav", "start": 7.2, "volume": 0.35 },
+    { "file": "audio/vo_02_studio.wav", "start": 8.3, "volume": 0.95 },
+    { "file": "audio/whoosh.wav", "start": 17.3, "volume": 0.35 },
+    { "file": "audio/vo_03_reader.wav", "start": 18.3, "volume": 0.95 },
+    { "file": "audio/tik.wav", "start": 27.1, "volume": 0.40 },
+    { "file": "audio/kitab_sample.wav", "start": 27.9, "volume": 1.0 },
+    { "file": "audio/tik.wav", "start": 40.2, "volume": 0.40 },
+    { "file": "audio/vo_05_outro.wav", "start": 40.8, "volume": 0.95 }
+  ]
+}

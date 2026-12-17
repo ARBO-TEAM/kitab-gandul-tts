@@ -1,0 +1,197 @@
+<!doctype html>
+<html>
+<head><meta charset="utf-8"><title>04 Dual TTS Demo - Kitab Gandul TTS Studio</title></head>
+<body style="margin:0;background:#F3ECE0"><canvas id="c"></canvas>
+<script src="lib.js"></script>
+<script>
+function drawCard(x, y, w, h, bg = PARCHMENT, borderCol = BORDER, lineW = 2) {
+  ctx.save();
+  ctx.shadowColor = 'rgba(30, 27, 22, 0.09)';
+  ctx.shadowBlur = 30;
+  ctx.shadowOffsetY = 12;
+  roundRectPath(ctx, x, y, w, h, 22);
+  ctx.fillStyle = bg;
+  ctx.fill();
+  ctx.restore();
+
+  ctx.save();
+  roundRectPath(ctx, x, y, w, h, 22);
+  ctx.strokeStyle = borderCol;
+  ctx.lineWidth = lineW;
+  ctx.stroke();
+  ctx.restore();
+}
+
+function drawHighlightedLines(lines, startX, startY, lineH, font, highlights) {
+  ctx.save();
+  ctx.font = font;
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'top';
+  const spaceW = ctx.measureText(' ').width;
+
+  lines.forEach((line, li) => {
+    let x = startX;
+    const y = startY + li * lineH;
+    const words = line.split(' ');
+    words.forEach((word, wi) => {
+      const clean = word.replace(/[."]/g, '').toLowerCase();
+      const isHi = highlights.includes(clean) || (clean === 'ing' && words[wi + 1] && words[wi + 1].toLowerCase().startsWith('dalem')) || (clean === 'dalem' && wi > 0 && words[wi - 1].toLowerCase() === 'ing');
+      ctx.fillStyle = isHi ? GOLD : INK;
+      ctx.font = isHi ? font.replace('600 ', '700 ') : font;
+      ctx.fillText(word, x, y);
+      x += ctx.measureText(word).width + spaceW;
+    });
+  });
+  ctx.restore();
+}
+
+function formatTime(sec) {
+  const s = Math.max(0, Math.floor(sec));
+  return `0:${s < 10 ? '0' : ''}${s}`;
+}
+
+scene(13.0, t => {
+  const bgGrad = ctx.createLinearGradient(0, 0, 0, H);
+  bgGrad.addColorStop(0, PARCHMENT);
+  bgGrad.addColorStop(1, SUBTLE);
+  ctx.fillStyle = bgGrad;
+  ctx.fillRect(0, 0, W, H);
+
+  const pTop = ease(prog(t, 0.05, 0.4));
+  ctx.save();
+  ctx.globalAlpha = pTop;
+  drawPill(ctx, 'DEMO SUARA ASLI · DUAL-TTS JAWA & ARAB', 120, 46 + (1 - pTop) * 10, EMERALD, PARCHMENT, `700 22px ${FONT}`, 24, 12);
+  ctx.fillStyle = GOLD;
+  ctx.font = `600 24px ${FONT}`;
+  ctx.textAlign = 'right';
+  ctx.textBaseline = 'middle';
+  ctx.fillText("Syarah Ta'lim al-Muta'allim · Fasal 1", 1800, 70 + (1 - pTop) * 10);
+  ctx.restore();
+
+  const sx = 120, sy = 132, sw = 1680, sh = 856;
+  const pStage = ease(prog(t, 0.08, 0.45));
+  ctx.save();
+  ctx.globalAlpha = pStage;
+  drawCard(sx, sy, sw, sh, PARCHMENT, BORDER, 2);
+
+  const innerX = sx + 56, innerW = sw - 112;
+  const eqY = sy + 42, eqH = 148;
+  roundRectPath(ctx, innerX, eqY, innerW, eqH, 16);
+  ctx.fillStyle = SUBTLE;
+  ctx.fill();
+  ctx.strokeStyle = BORDER;
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+
+  const arabActive = smoothstep(prog(t, 0.35, 0.65)) * (1 - smoothstep(prog(t, 4.15, 4.45)));
+  const jawaActive = smoothstep(prog(t, 4.35, 4.65)) * (1 - smoothstep(prog(t, 12.05, 12.35)));
+  const voiceEnv = clamp(arabActive + jawaActive);
+  const isJawaPhase = t >= 4.4;
+
+  const barCount = 44;
+  const gap = 10;
+  const barW = (innerW - 64 - gap * (barCount - 1)) / barCount;
+  for (let i = 0; i < barCount; i++) {
+    const wave = 0.5 + 0.30 * Math.sin(t * 7.8 + i * 0.55) + 0.20 * Math.cos(t * 12.1 - i * 0.95);
+    const centerBias = 1 - 0.42 * Math.abs((i - (barCount - 1) / 2) / (barCount / 2));
+    const hNorm = 0.12 + 0.84 * voiceEnv * clamp(wave) * centerBias;
+    const bh = Math.max(10, (eqH - 36) * hNorm);
+    const bx = innerX + 32 + i * (barW + gap);
+    const by = eqY + eqH / 2 - bh / 2;
+
+    roundRectPath(ctx, bx, by, barW, bh, barW / 2);
+    ctx.fillStyle = isJawaPhase ? GOLD : EMERALD;
+    ctx.globalAlpha = pStage * (0.28 + 0.72 * voiceEnv);
+    ctx.fill();
+  }
+  ctx.globalAlpha = pStage;
+
+  const b1Y = sy + 224, b1H = 224;
+  const b1Hi = arabActive > 0.35;
+  roundRectPath(ctx, innerX, b1Y, innerW, b1H, 18);
+  ctx.fillStyle = b1Hi ? '#F6FBF8' : 'rgba(243, 236, 224, 0.45)';
+  ctx.fill();
+  ctx.strokeStyle = b1Hi ? EMERALD : BORDER;
+  ctx.lineWidth = b1Hi ? 3 : 1.5;
+  ctx.stroke();
+
+  drawPill(ctx, 'SUARA ARAB (AR-SA)', innerX + 32, b1Y + 28, b1Hi ? EMERALD : SUBTLE, b1Hi ? PARCHMENT : GOLD, `700 18px ${FONT}`, 18, 9, b1Hi ? EMERALD : BORDER);
+
+  if (b1Hi) {
+    ctx.fillStyle = EMERALD;
+    ctx.font = `700 18px ${FONT}`;
+    ctx.textAlign = 'right';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('SEDANG DIPUTAR · 0:00 – 0:04', innerX + innerW - 32, b1Y + 46);
+  }
+
+  ctx.fillStyle = INK;
+  ctx.globalAlpha = pStage * (0.55 + 0.45 * clamp(arabActive + (t < 0.4 ? 0.5 : 0)));
+  ctx.font = `700 54px ${ARABIC}`;
+  ctx.textAlign = 'right';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('فَصْلٌ فِي مَاهِيَّةِ الْعِلْمِ وَالْفِقْهِ وَفَضْلِهِ', innerX + innerW - 36, b1Y + 148);
+  ctx.globalAlpha = pStage;
+
+  const b2Y = sy + 476, b2H = 248;
+  const b2Hi = jawaActive > 0.35;
+  roundRectPath(ctx, innerX, b2Y, innerW, b2H, 18);
+  ctx.fillStyle = b2Hi ? '#FDF9F0' : 'rgba(243, 236, 224, 0.45)';
+  ctx.fill();
+  ctx.strokeStyle = b2Hi ? GOLD : BORDER;
+  ctx.lineWidth = b2Hi ? 3 : 1.5;
+  ctx.stroke();
+
+  drawPill(ctx, 'SUARA JAWA PESANTREN (MMS-TTS-JAV)', innerX + 32, b2Y + 28, b2Hi ? GOLD : SUBTLE, b2Hi ? PARCHMENT : GOLD, `700 18px ${FONT}`, 18, 9, b2Hi ? GOLD : BORDER);
+
+  if (b2Hi) {
+    ctx.fillStyle = GOLD;
+    ctx.font = `700 18px ${FONT}`;
+    ctx.textAlign = 'right';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('SEDANG DIPUTAR · 0:04 – 0:12', innerX + innerW - 32, b2Y + 46);
+  }
+
+  ctx.globalAlpha = pStage * (0.55 + 0.45 * jawaActive);
+  drawHighlightedLines(
+    [
+      '"utawi iki iku fasal sawiji ing dalem hakikate ilmu',
+      'lan fiqih lan keutamaane."'
+    ],
+    innerX + 34, b2Y + 102, 54, `600 34px ${SERIF}`, ['utawi', 'iku']
+  );
+  ctx.globalAlpha = pStage;
+
+  const trackY = sy + sh - 78;
+  const playProg = prog(t, 0.4, 12.3);
+  roundRectPath(ctx, innerX, trackY, innerW, 12, 6);
+  ctx.fillStyle = BORDER;
+  ctx.fill();
+  if (playProg > 0) {
+    roundRectPath(ctx, innerX, trackY, Math.max(12, innerW * playProg), 12, 6);
+    ctx.fillStyle = isJawaPhase ? GOLD : EMERALD;
+    ctx.fill();
+  }
+
+  ctx.fillStyle = GOLD;
+  ctx.font = `700 20px ${FONT}`;
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'top';
+  ctx.fillText(formatTime(playProg * 11.9), innerX, trackY + 22);
+  ctx.textAlign = 'right';
+  ctx.fillText('0:12', innerX + innerW, trackY + 22);
+
+  ctx.restore();
+
+  const fadeOut = easeInOutCubic(prog(t, 12.65, 13.0));
+  if (fadeOut > 0) {
+    ctx.save();
+    ctx.globalAlpha = fadeOut;
+    ctx.fillStyle = INK;
+    ctx.fillRect(0, 0, W, H);
+    ctx.restore();
+  }
+});
+</script>
+</body>
+</html>

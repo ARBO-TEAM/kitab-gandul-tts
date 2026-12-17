@@ -1,0 +1,183 @@
+<!doctype html>
+<html>
+<head><meta charset="utf-8"><title>03 Live Demo - Kitab Gandul TTS Studio</title></head>
+<body style="margin:0;background:#FBF7EE"><canvas id="c"></canvas>
+<script src="lib.js"></script>
+<script>
+let uiResult = null;
+loadImg('../assets/ui_result.png').then(img => { uiResult = img; });
+
+function drawCard(x, y, w, h, bg = PARCHMENT, borderCol = BORDER) {
+  ctx.save();
+  ctx.shadowColor = 'rgba(30, 27, 22, 0.12)';
+  ctx.shadowBlur = 34;
+  ctx.shadowOffsetY = 14;
+  roundRectPath(ctx, x, y, w, h, 20);
+  ctx.fillStyle = bg;
+  ctx.fill();
+  ctx.restore();
+
+  ctx.save();
+  roundRectPath(ctx, x, y, w, h, 20);
+  ctx.strokeStyle = borderCol;
+  ctx.lineWidth = 2;
+  ctx.stroke();
+  ctx.restore();
+}
+
+scene(6.0, t => {
+  ctx.fillStyle = PARCHMENT;
+  ctx.fillRect(0, 0, W, H);
+
+  const pTop = ease(prog(t, 0.08, 0.55));
+  ctx.save();
+  ctx.globalAlpha = pTop;
+  drawPill(ctx, 'TAHAP 2 · HASIL & AUDIO DUAL-TTS', 80, 44 + (1 - pTop) * 12, EMERALD, PARCHMENT, `700 22px ${FONT}`, 22, 11);
+  ctx.fillStyle = GOLD;
+  ctx.font = `600 24px ${FONT}`;
+  ctx.textAlign = 'right';
+  ctx.textBaseline = 'middle';
+  ctx.fillText("Syarah Ta'lim al-Muta'allim · Hal. 15", 1840, 68 + (1 - pTop) * 12);
+  ctx.restore();
+
+  const sx = 80, sy = 126, sw = 1160, sh = 884;
+  const pLeft = ease(prog(t, 0.12, 0.72));
+  ctx.save();
+  ctx.globalAlpha = pLeft;
+  const cardY = sy + (1 - pLeft) * 24;
+  drawCard(sx, cardY, sw, sh, PARCHMENT, BORDER);
+
+  ctx.save();
+  roundRectPath(ctx, sx + 2, cardY + 2, sw - 4, sh - 4, 18);
+  ctx.clip();
+  if (uiResult) {
+    const scale = (sw / 1020);
+    const drawW = uiResult.width * scale;
+    const drawH = uiResult.height * scale;
+    const pan = smoothstep(prog(t, 0.4, 5.2));
+    const ox = sx - 400 * scale;
+    const oy = cardY - (155 + 190 * pan);
+    ctx.drawImage(uiResult, ox, oy, drawW, drawH);
+  }
+  ctx.restore();
+  ctx.restore();
+
+  const ax = 1285, ay = 126, aw = 555, ah = 884;
+  const pRight = ease(prog(t, 0.2, 0.85));
+  ctx.save();
+  ctx.globalAlpha = pRight;
+  const rY = ay + (1 - pRight) * 28;
+  drawCard(ax, rY, aw, ah, SUBTLE, BORDER);
+
+  drawPill(ctx, 'Dual-TTS Jawa + Arab', ax + 36, rY + 38, EMERALD, PARCHMENT, `700 22px ${FONT}`, 20, 10);
+  ctx.fillStyle = GOLD;
+  ctx.font = `600 20px ${FONT}`;
+  ctx.textAlign = 'right';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('5.20s · 16kHz', ax + aw - 36, rY + 60);
+
+  const eqX = ax + 36, eqY = rY + 132, eqW = aw - 72, eqH = 160;
+  roundRectPath(ctx, eqX, eqY, eqW, eqH, 16);
+  ctx.fillStyle = PARCHMENT;
+  ctx.fill();
+  ctx.strokeStyle = BORDER;
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+
+  const envIn = smoothstep(prog(t, 0.3, 0.55));
+  const envOut = 1 - smoothstep(prog(t, 5.25, 5.55));
+  const env = envIn * envOut;
+  const isJawaBeat = t >= 2.5;
+  const barCount = 24;
+  const gap = 8;
+  const barW = (eqW - 40 - gap * (barCount - 1)) / barCount;
+
+  for (let i = 0; i < barCount; i++) {
+    const wave = 0.5 + 0.32 * Math.sin(t * 7.2 + i * 0.65) + 0.18 * Math.cos(t * 11.4 - i * 1.1);
+    const centerBias = 1 - 0.38 * Math.abs((i - (barCount - 1) / 2) / (barCount / 2));
+    const hNorm = 0.14 + 0.82 * env * clamp(wave) * centerBias;
+    const bh = Math.max(10, (eqH - 42) * hNorm);
+    const bx = eqX + 20 + i * (barW + gap);
+    const by = eqY + eqH / 2 - bh / 2;
+    roundRectPath(ctx, bx, by, barW, bh, barW / 2);
+    ctx.fillStyle = isJawaBeat ? GOLD : EMERALD;
+    ctx.globalAlpha = pRight * (0.35 + 0.65 * env);
+    ctx.fill();
+  }
+  ctx.globalAlpha = pRight;
+
+  const beat1Active = t >= 0.3 && t < 2.55;
+  const b1Y = rY + 328, b1H = 190;
+  roundRectPath(ctx, eqX, b1Y, eqW, b1H, 16);
+  ctx.fillStyle = beat1Active ? PARCHMENT : 'rgba(251, 247, 238, 0.55)';
+  ctx.fill();
+  ctx.strokeStyle = beat1Active ? EMERALD : BORDER;
+  ctx.lineWidth = beat1Active ? 2.5 : 1.5;
+  ctx.stroke();
+
+  ctx.fillStyle = beat1Active ? EMERALD : GOLD;
+  ctx.font = `700 18px ${FONT}`;
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'top';
+  ctx.fillText('BEAT 01 · MATAN ARAB (AR-SA)', eqX + 24, b1Y + 22);
+
+  ctx.fillStyle = INK;
+  ctx.font = `700 34px ${ARABIC}`;
+  ctx.textAlign = 'right';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('وَسَمَّيْتُهُ تَعْلِيمَ الْمُتَعَلِّمِ...', eqX + eqW - 24, b1Y + 114);
+
+  const beat2Active = t >= 2.5 && t <= 5.65;
+  const b2Y = rY + 544, b2H = 200;
+  roundRectPath(ctx, eqX, b2Y, eqW, b2H, 16);
+  ctx.fillStyle = beat2Active ? PARCHMENT : 'rgba(251, 247, 238, 0.55)';
+  ctx.fill();
+  ctx.strokeStyle = beat2Active ? GOLD : BORDER;
+  ctx.lineWidth = beat2Active ? 2.5 : 1.5;
+  ctx.stroke();
+
+  ctx.fillStyle = GOLD;
+  ctx.font = `700 18px ${FONT}`;
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'top';
+  ctx.fillText('BEAT 02 · MAKNA GANDUL JAWA', eqX + 24, b2Y + 22);
+
+  ctx.fillStyle = INK;
+  ctx.font = `600 28px ${SERIF}`;
+  ctx.textAlign = 'left';
+  ctx.fillText('"lan ngarani sapa ingsun', eqX + 24, b2Y + 74);
+  ctx.fillText('ing kitab..."', eqX + 24, b2Y + 118);
+
+  const playProg = prog(t, 0.3, 5.5);
+  const barTrackY = rY + ah - 76;
+  roundRectPath(ctx, eqX, barTrackY, eqW, 10, 5);
+  ctx.fillStyle = BORDER;
+  ctx.fill();
+  if (playProg > 0) {
+    roundRectPath(ctx, eqX, barTrackY, Math.max(10, eqW * playProg), 10, 5);
+    ctx.fillStyle = isJawaBeat ? GOLD : EMERALD;
+    ctx.fill();
+  }
+  const sec = Math.floor(playProg * 5.2);
+  ctx.fillStyle = GOLD;
+  ctx.font = `600 18px ${FONT}`;
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'top';
+  ctx.fillText(`0:0${sec}`, eqX, barTrackY + 20);
+  ctx.textAlign = 'right';
+  ctx.fillText('0:05', eqX + eqW, barTrackY + 20);
+
+  ctx.restore();
+
+  const fadeOut = easeInOutCubic(prog(t, 5.55, 6.0));
+  if (fadeOut > 0) {
+    ctx.save();
+    ctx.globalAlpha = fadeOut;
+    ctx.fillStyle = INK;
+    ctx.fillRect(0, 0, W, H);
+    ctx.restore();
+  }
+});
+</script>
+</body>
+</html>

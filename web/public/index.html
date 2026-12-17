@@ -37,13 +37,22 @@
               class="sr-only"
             >
             <span class="dropzone-title" id="file-label">Pilih atau seret berkas ke sini</span>
-            <span class="dropzone-hint">Mendukung .pdf, .jpg, .jpeg, .png, .webp</span>
+            <span class="dropzone-hint" id="file-hint">Mendukung .pdf, .jpg, .jpeg, .png, .webp</span>
+            <span class="file-pill" id="file-pill" hidden>
+              <span class="file-pill-name" id="file-pill-name"></span>
+              <span class="file-pill-meta">
+                <span class="file-pill-size" id="file-pill-size"></span>
+                <span class="file-pill-action">Ganti berkas</span>
+              </span>
+            </span>
           </label>
         </div>
 
         <div class="field-row">
           <div class="field-group">
-            <label for="pages-input" class="field-label">Halaman PDF (opsional)</label>
+            <label for="pages-input" class="field-label">
+              Halaman PDF <span class="label-hint">opsional</span>
+            </label>
             <input
               type="text"
               id="pages-input"
@@ -54,7 +63,7 @@
           </div>
 
           <div class="field-group">
-            <label for="max-clauses-input" class="field-label">Maks. Klausa / Hal.</label>
+            <label for="max-clauses-input" class="field-label">Maks. Klausa</label>
             <input
               type="number"
               id="max-clauses-input"
@@ -66,10 +75,11 @@
           </div>
         </div>
 
-        <div class="field-group">
-          <label for="tts-rate-input" class="field-label">
-            Kecepatan Bicara TTS (<span id="tts-rate-value">0.92</span>x)
-          </label>
+        <div class="field-group rate-group">
+          <div class="rate-header">
+            <label for="tts-rate-input" class="field-label">Kecepatan Bicara TTS</label>
+            <span class="rate-badge"><span id="tts-rate-value">0.92</span>x</span>
+          </div>
           <input
             type="range"
             id="tts-rate-input"
@@ -79,6 +89,11 @@
             step="0.02"
             value="0.92"
           >
+          <div class="rate-scale" aria-hidden="true">
+            <span>0.7x Pelan</span>
+            <span>1.0x Normal</span>
+            <span>1.2x Cepat</span>
+          </div>
         </div>
 
         <label class="checkbox-row" for="enable-tts-input">
@@ -102,27 +117,33 @@
 
     <main class="reading-folio" id="reading-folio">
       <section id="empty-state" class="folio-state folio-empty">
-        <span class="folio-kicker">Alur Kerja 3 Tahap</span>
-        <h2>Siap Membaca &amp; Memaknai Kitab Kuning</h2>
+        <span class="folio-kicker">Spesimen Manuskrip</span>
+        <h2>Kitab Kuning &amp; Makna Gandul Pesantren</h2>
         <p class="folio-lead">
-          Unggah pindaian halaman kitab atau PDF di panel kiri, lalu jalankan pipeline lokal untuk menghasilkan teks Arab, makna gandul Jawa, dan audio dwibahasa.
+          Unggah pindaian halaman kitab atau PDF di panel kiri untuk menghasilkan matan Arab berharakat, terjemah makna gandul Jawa, dan audio Dual-TTS.
         </p>
-        <ol class="pipeline-steps">
-          <li>
-            <strong>1. Waraqa OCR</strong>
-            <span>Mengekstrak teks Arab per halaman dari berkas PDF atau foto kitab secara paralel.</span>
-          </li>
-          <li>
-            <strong>2. Gemma 4 Makna Gandul</strong>
-            <span>Memecah klausa Arab dan menerjemahkannya ke format makna gandul Jawa pesantren.</span>
-          </li>
-          <li>
-            <strong>3. Dual-TTS Jawa + Arab</strong>
-            <span>Menyintesis bacaan matan Arab beserta makna gandul Jawa menjadi berkas audio WAV 16 kHz.</span>
-          </li>
-        </ol>
+
+        <figure class="specimen-folio" aria-label="Contoh Spesimen Syarah Ta'lim al-Muta'allim">
+          <figcaption class="specimen-header">
+            <span class="specimen-source">Syarah Ta'lim al-Muta'allim</span>
+            <span class="specimen-tag">Contoh Pasangan Klausa</span>
+          </figcaption>
+          <p class="specimen-arabic" dir="rtl" lang="ar">
+            وَسَمَّيْتُهُ تَعْلِيمَ الْمُتَعَلِّمِ طَرِيقَ التَّعَلُّمِ وَجَعَلْتُهُ فُصُولًا
+          </p>
+          <p class="specimen-gandul">
+            lan ngarani <mark class="irab-mark">sapa</mark> ingsun <mark class="irab-mark">ing</mark> kitab <mark class="irab-mark">apa</mark> ta'lim al-mut'allim <mark class="irab-mark">tegese</mark> dalan mulang, lan ndadekake <mark class="irab-mark">sapa</mark> ingsun <mark class="irab-mark">ing</mark> kitab <mark class="irab-mark">ing</mark> piro-piro fasal
+          </p>
+        </figure>
+
+        <ul class="capability-tags" aria-label="Kemampuan Pipeline">
+          <li class="capability-tag">Waraqa CPU OCR</li>
+          <li class="capability-tag">Gemma 4 v3 Makna Gandul</li>
+          <li class="capability-tag">Dual-TTS Jawa + Arab</li>
+        </ul>
+
         <div class="empty-actions">
-          <button type="button" id="empty-sample-btn" class="btn-secondary">
+          <button type="button" id="empty-sample-btn" class="btn-primary">
             Muat Contoh Syarah Ta'lim
           </button>
         </div>

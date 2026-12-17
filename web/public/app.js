@@ -2,6 +2,10 @@ const form = document.getElementById("pipeline-form");
 const fileInput = document.getElementById("file-input");
 const dropzone = document.getElementById("dropzone");
 const fileLabel = document.getElementById("file-label");
+const fileHint = document.getElementById("file-hint");
+const filePill = document.getElementById("file-pill");
+const filePillName = document.getElementById("file-pill-name");
+const filePillSize = document.getElementById("file-pill-size");
 const pagesInput = document.getElementById("pages-input");
 const maxClausesInput = document.getElementById("max-clauses-input");
 const ttsRateInput = document.getElementById("tts-rate-input");
@@ -44,11 +48,28 @@ function updateLogs(lines) {
   folioLiveTail.scrollTop = folioLiveTail.scrollHeight;
 }
 
+function formatFileSize(bytes) {
+  if (!Number.isFinite(bytes) || bytes <= 0) return "1 KB";
+  if (bytes >= 1024 * 1024) {
+    return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+  }
+  return `${Math.max(1, Math.round(bytes / 1024))} KB`;
+}
+
 function setSelectedFile(file) {
   selectedFile = file || null;
-  fileLabel.textContent = selectedFile
-    ? `${selectedFile.name} (${Math.max(1, Math.round(selectedFile.size / 1024))} KB)`
-    : "Pilih atau seret berkas ke sini";
+  const hasFile = Boolean(selectedFile);
+  dropzone.classList.toggle("has-file", hasFile);
+  fileLabel.hidden = hasFile;
+  fileHint.hidden = hasFile;
+  filePill.hidden = !hasFile;
+  if (selectedFile) {
+    filePillName.textContent = selectedFile.name;
+    filePillSize.textContent = formatFileSize(selectedFile.size);
+  } else {
+    filePillName.textContent = "";
+    filePillSize.textContent = "";
+  }
 }
 
 ttsRateInput.addEventListener("input", () => {
@@ -83,6 +104,77 @@ dropzone.addEventListener("drop", (event) => {
     setSelectedFile(dropped);
   }
 });
+
+const IRAB_MARKER_RE = /\b(?:ing\s+dalem|ing\s+atase|utawi|iku|sapa|apa|ing|saking|kelawan|keduwe|marang|hale|lamun|mangka|saktemene|satuhune|kejaba|tegese)\b/gi;
+
+function renderGandulWithMarkers(text) {
+  const fragment = document.createDocumentFragment();
+  if (!text) return fragment;
+  IRAB_MARKER_RE.lastIndex = 0;
+  let lastIndex = 0;
+  let match;
+  while ((match = IRAB_MARKER_RE.exec(text)) !== null) {
+    if (match.index > lastIndex) {
+      fragment.appendChild(document.createTextNode(text.slice(lastIndex, match.index)));
+    }
+    const mark = document.createElement("mark");
+    mark.className = "irab-mark";
+    mark.textContent = match[0];
+    fragment.appendChild(mark);
+    lastIndex = match.index + match[0].length;
+  }
+  if (lastIndex < text.length) {
+    fragment.appendChild(document.createTextNode(text.slice(lastIndex)));
+  }
+  return fragment;
+}
+
+async function writeToClipboard(text) {
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    await navigator.clipboard.writeText(text);
+    return;
+  }
+  const textarea = document.createElement("textarea");
+  textarea.value = text;
+  textarea.setAttribute("readonly", "");
+  textarea.style.position = "fixed";
+  textarea.style.opacity = "0";
+  document.body.appendChild(textarea);
+  textarea.select();
+  document.execCommand("copy");
+  document.body.removeChild(textarea);
+}
+
+function attachCopyHandler(button, getText, idleLabel) {
+  let resetTimer = null;
+  button.addEventListener("click", async () => {
+    const text = getText();
+    if (!text) return;
+    try {
+      await writeToClipboard(text);
+      button.textContent = "Tersalin";
+      button.classList.add("is-copied");
+      if (resetTimer) clearTimeout(resetTimer);
+      resetTimer = setTimeout(() => {
+        button.textContent = idleLabel;
+        button.classList.remove("is-copied");
+      }, 1500);
+    } catch {
+      button.textContent = "Gagal salin";
+      if (resetTimer) clearTimeout(resetTimer);
+      resetTimer = setTimeout(() => {
+        button.textContent = idleLabel;
+      }, 1500);
+    }
+  });
+}
+
+function formatPairLine(pair) {
+  if (pair.arabic && pair.javanese) {
+    return `${pair.arabic} : ${pair.javanese}`;
+  }
+  return pair.arabic || pair.javanese || "";
+}
 
 function splitGandulPair(item) {
   const raw = item.gandul || "";
@@ -127,6 +219,9 @@ function renderResults(results, audioFiles, baseAudioUrl) {
     title.textContent = page.image || `Halaman ${index + 1}`;
     header.appendChild(title);
 
+    const headerMeta = document.createElement("div");
+    headerMeta.className = "page-header-meta";
+
     const stats = document.createElement("div");
     stats.className = "page-stats";
     const ocrSec = Number(page.ocr_sec ?? 0).toFixed(2);
@@ -142,13 +237,35 @@ function renderResults(results, audioFiles, baseAudioUrl) {
       pill.textContent = text;
       stats.appendChild(pill);
     });
-    header.appendChild(stats);
+    headerMeta.appendChild(stats);
+
+    const translations = Array.isArray(page.translations) ? page.translations : [];
+    const pairs = translations.map(splitGandulPair);
+    if (pairs.length > 0) {
+      const copyAllBtn = document.createElement("button");
+      copyAllBtn.type = "button";
+      copyAllBtn.className = "btn-copy";
+      copyAllBtn.textContent = "Salin Semua";
+      attachCopyHandler(
+        copyAllBtn,
+        () => pairs.map(formatPairLine).filter(Boolean).join("\n"),
+        "Salin Semua"
+      );
+      headerMeta.appendChild(copyAllBtn);
+    }
+
+    header.appendChild(headerMeta);
     article.appendChild(header);
 
     const audioUrl = resolveAudioUrl(page, index, audioFiles, baseAudioUrl);
+    const audioBar = document.createElement("div");
     if (audioUrl) {
-      const audioBar = document.createElement("div");
       audioBar.className = "audio-bar";
+
+      const badge = document.createElement("span");
+      badge.className = "audio-badge";
+      badge.textContent = "audio/wav";
+      audioBar.appendChild(badge);
 
       const audio = document.createElement("audio");
       audio.controls = true;
@@ -162,26 +279,48 @@ function renderResults(results, audioFiles, baseAudioUrl) {
       download.download = `${page.image || `page_${index + 1}`}.wav`;
       download.textContent = "Unduh .wav";
       audioBar.appendChild(download);
+    } else {
+      audioBar.className = "audio-bar audio-bar-empty";
 
-      article.appendChild(audioBar);
+      const note = document.createElement("p");
+      note.className = "audio-empty-note";
+      note.textContent = "Audio Dual-TTS tidak tersedia untuk halaman ini (TTS dinonaktifkan atau belum dihasilkan).";
+      audioBar.appendChild(note);
+
+      const badge = document.createElement("span");
+      badge.className = "audio-badge";
+      badge.textContent = "audio/wav";
+      audioBar.appendChild(badge);
     }
+    article.appendChild(audioBar);
 
     const tabBar = document.createElement("div");
     tabBar.className = "tab-bar";
     tabBar.setAttribute("role", "tablist");
 
+    const gandulTabId = `tab-gandul-${index}`;
+    const ocrTabId = `tab-ocr-${index}`;
+    const gandulPanelId = `panel-gandul-${index}`;
+    const ocrPanelId = `panel-ocr-${index}`;
+
     const gandulTab = document.createElement("button");
     gandulTab.type = "button";
+    gandulTab.id = gandulTabId;
     gandulTab.className = "tab-btn";
     gandulTab.setAttribute("role", "tab");
     gandulTab.setAttribute("aria-selected", "true");
+    gandulTab.setAttribute("aria-controls", gandulPanelId);
+    gandulTab.tabIndex = 0;
     gandulTab.textContent = "Makna Gandul";
 
     const ocrTab = document.createElement("button");
     ocrTab.type = "button";
+    ocrTab.id = ocrTabId;
     ocrTab.className = "tab-btn";
     ocrTab.setAttribute("role", "tab");
     ocrTab.setAttribute("aria-selected", "false");
+    ocrTab.setAttribute("aria-controls", ocrPanelId);
+    ocrTab.tabIndex = -1;
     ocrTab.textContent = "Teks OCR Mentah";
 
     tabBar.appendChild(gandulTab);
@@ -189,17 +328,17 @@ function renderResults(results, audioFiles, baseAudioUrl) {
     article.appendChild(tabBar);
 
     const gandulPanel = document.createElement("div");
+    gandulPanel.id = gandulPanelId;
     gandulPanel.className = "gandul-list";
     gandulPanel.setAttribute("role", "tabpanel");
+    gandulPanel.setAttribute("aria-labelledby", gandulTabId);
 
-    const translations = Array.isArray(page.translations) ? page.translations : [];
-    if (translations.length === 0) {
+    if (pairs.length === 0) {
       const emptyNote = document.createElement("p");
       emptyNote.textContent = "Tidak ada klausa makna gandul untuk halaman ini.";
       gandulPanel.appendChild(emptyNote);
     } else {
-      translations.forEach((item) => {
-        const pair = splitGandulPair(item);
+      pairs.forEach((pair) => {
         const card = document.createElement("div");
         card.className = "gandul-pair";
 
@@ -211,34 +350,61 @@ function renderResults(results, audioFiles, baseAudioUrl) {
 
         const javanese = document.createElement("p");
         javanese.className = "javanese-makna";
-        javanese.textContent = pair.javanese;
+        javanese.appendChild(renderGandulWithMarkers(pair.javanese));
+
+        const footer = document.createElement("div");
+        footer.className = "gandul-pair-footer";
+        const copyBtn = document.createElement("button");
+        copyBtn.type = "button";
+        copyBtn.className = "btn-copy btn-copy-compact";
+        copyBtn.textContent = "Salin";
+        attachCopyHandler(copyBtn, () => formatPairLine(pair), "Salin");
+        footer.appendChild(copyBtn);
 
         card.appendChild(arabic);
         card.appendChild(javanese);
+        card.appendChild(footer);
         gandulPanel.appendChild(card);
       });
     }
 
     const ocrPanel = document.createElement("pre");
+    ocrPanel.id = ocrPanelId;
     ocrPanel.className = "ocr-raw";
     ocrPanel.dir = "rtl";
     ocrPanel.lang = "ar";
     ocrPanel.setAttribute("role", "tabpanel");
+    ocrPanel.setAttribute("aria-labelledby", ocrTabId);
     ocrPanel.hidden = true;
     ocrPanel.textContent = page.ocr_text || "";
 
-    gandulTab.addEventListener("click", () => {
-      gandulTab.setAttribute("aria-selected", "true");
-      ocrTab.setAttribute("aria-selected", "false");
-      gandulPanel.hidden = false;
-      ocrPanel.hidden = true;
-    });
+    function activateTab(activeTab) {
+      const isGandul = activeTab === gandulTab;
+      gandulTab.setAttribute("aria-selected", String(isGandul));
+      ocrTab.setAttribute("aria-selected", String(!isGandul));
+      gandulTab.tabIndex = isGandul ? 0 : -1;
+      ocrTab.tabIndex = isGandul ? -1 : 0;
+      gandulPanel.hidden = !isGandul;
+      ocrPanel.hidden = isGandul;
+    }
 
-    ocrTab.addEventListener("click", () => {
-      gandulTab.setAttribute("aria-selected", "false");
-      ocrTab.setAttribute("aria-selected", "true");
-      gandulPanel.hidden = true;
-      ocrPanel.hidden = false;
+    gandulTab.addEventListener("click", () => activateTab(gandulTab));
+    ocrTab.addEventListener("click", () => activateTab(ocrTab));
+
+    tabBar.addEventListener("keydown", (event) => {
+      if (event.key === "ArrowRight" || event.key === "ArrowLeft" || event.key === "Home" || event.key === "End") {
+        event.preventDefault();
+        const nextTab =
+          event.key === "Home"
+            ? gandulTab
+            : event.key === "End"
+              ? ocrTab
+              : document.activeElement === gandulTab
+                ? ocrTab
+                : gandulTab;
+        activateTab(nextTab);
+        nextTab.focus();
+      }
     });
 
     article.appendChild(gandulPanel);

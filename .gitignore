@@ -1,0 +1,8 @@
+output_bulk/
+models/
+*.gguf
+*.onnx
+*.wav
+*.pdf
+__pycache__/
+.venv/

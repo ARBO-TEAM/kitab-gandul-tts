@@ -1,0 +1,65 @@
+# Kitab Gandul TTS
+
+Pipeline 3-tahap untuk memproses kitab kuning (PDF atau gambar halaman) menjadi teks Arab, terjemahan **Makna Gandul Jawa Pesantren**, dan audio **Dual-TTS Arab + Jawa** (16 kHz mono WAV).
+
+A 3-stage pipeline that turns Arabic kitab scans (PDF or page images) into OCR text, **Javanese Pesantren Makna Gandul** clause translations, and **Dual-TTS Arabic + Javanese** speech audio.
+
+## Arsitektur Pipeline / Pipeline Stages
+
+1. **Stage 1 — Waraqa OCR (CPU ONNX)**
+   - Mengekstrak teks Arab per halaman dari file `.pdf` maupun gambar (`.jpg`, `.jpeg`, `.png`, `.webp`) menggunakan `waraqa`.
+   - Mendukung seleksi halaman PDF via `--pages` (contoh: `1-5,10`) dan paralelisme CPU via `--waraqa-workers`.
+2. **Stage 2 — Gemma 4 E2B Makna Gandul (GGUF via `llama-server`)**
+   - Membersihkan hasil OCR (menggabungkan *line-wrap*, menghapus nomor *footnote* dan fragmen kaligrafi/ornamen yang rusak), lalu memecah menjadi klausa Arab.
+   - Menerjemahkan tiap klausa ke format `<matan arab> : <makna gandul jawa pesantren>` menggunakan model `gemma4_e2b_gandul_q4_k_m.gguf`.
+   - Menyimpan hasil ke `output_bulk/results.jsonl` dan laporan `output_bulk/results.md`.
+3. **Stage 3 — Dual-TTS Jawa + Arab (`scripts/kitab_tts.py`, opsional `--tts`)**
+   - Membaca `results.jsonl` dan menyintesis matan Arab (`facebook/mms-tts-ara`) serta makna gandul Jawa (`facebook/mms-tts-jav`) dengan normalisasi pelafalan pesantren menjadi file `.wav` per halaman di `output_bulk/tts_wavs/`.
+
+## Instalasi / Setup
+
+```bash
+pip install -r requirements.txt
+```
+
+Pastikan tersedia:
+- Binary `waraqa` (default: `/root/venv_waraqa/bin/waraqa`, atau atur via `--waraqa-bin`).
+- Binary `llama-server` dari `llama.cpp` (default: `/root/ocr-pegon-work/llama.cpp/build_cuda/bin/llama-server`, atau atur via `--server-bin`).
+- Model GGUF Gemma 4 Makna Gandul di `models/gemma4_e2b_gandul_q4_k_m.gguf` (atau atur via `--gemma-gguf`).
+
+## Contoh Penggunaan / Usage Examples
+
+### 1. PDF Kitab (halaman 1–5) + Makna Gandul + Dual-TTS
+
+```bash
+python3 scripts/run_kitab_pipeline.py \
+  --input path/to/kitab.pdf \
+  --pages 1-5 \
+  --waraqa-workers 4 \
+  --tts
+```
+
+### 2. Direktori Gambar Halaman (tanpa TTS)
+
+```bash
+python3 scripts/run_kitab_pipeline.py \
+  --input path/to/pages_dir \
+  --max-clauses 12 \
+  --out-jsonl output_bulk/results.jsonl \
+  --out-md output_bulk/results.md
+```
+
+### 3. Menjalankan Dual-TTS secara Terpisah / Standalone TTS
+
+```bash
+# Dari satu baris teks:
+python3 scripts/kitab_tts.py \
+  --text "اَلْحَمْدُ لِلّٰهِ : utawi sekabehane puji iku keduwe Allah" \
+  --out-wav output_bulk/sample.wav
+
+# Dari JSONL hasil pipeline:
+python3 scripts/kitab_tts.py \
+  --input-jsonl output_bulk/results.jsonl \
+  --out-dir output_bulk/tts_wavs \
+  --speaking-rate 0.92
+```

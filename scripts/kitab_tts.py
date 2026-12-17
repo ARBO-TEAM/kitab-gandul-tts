@@ -3,7 +3,10 @@ from __future__ import annotations
 import argparse
 import json
 import re
+import shutil
+import subprocess
 import sys
+import tempfile
 import wave
 from collections.abc import Sequence
 from dataclasses import dataclass
@@ -20,6 +23,10 @@ RMS_EPS = 1e-8
 
 DEFAULT_JAV_MODEL = "facebook/mms-tts-jav"
 DEFAULT_ARA_MODEL = "facebook/mms-tts-ara"
+DEFAULT_ARA_PIPER_BIN = "/root/venvs/piper-id-22k/bin/piper"
+DEFAULT_ARA_PIPER_MODEL = "/root/ocr-pegon-work/piper_ara_kareem/ar/ar_JO/kareem/medium/ar_JO-kareem-medium.onnx"
+DEFAULT_ARA_PIPER_REPO = "rhasspy/piper-voices"
+DEFAULT_ARA_PIPER_SUBPATH = "ar/ar_JO/kareem/medium/ar_JO-kareem-medium.onnx"
 
 ARABIC_SCRIPT_RE = re.compile(r"[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF]")
 LATIN_LETTER_RE = re.compile(r"[A-Za-z]")
@@ -140,6 +147,9 @@ class SynthesisConfig:
     speaking_rate: float
     pause_mid: float
     pause_clause: float
+    ara_engine: str = "auto"
+    ara_piper_bin: str = DEFAULT_ARA_PIPER_BIN
+    ara_piper_model: str = DEFAULT_ARA_PIPER_MODEL
 
 
 def has_arabic(text: str) -> bool:
@@ -386,6 +396,9 @@ class DualVitsSynthesizer:
         self._device: str | None = None
         self._jav_bundle: tuple[Any, Any, set[str]] | None = None
         self._ara_bundle: tuple[Any, Any, set[str]] | None = None
+        self._ara_piper_checked: bool = False
+        self._ara_piper_bin_resolved: str | None = None
+        self._ara_piper_model_resolved: Path | None = None
 
     def _ensure_torch(self) -> tuple[Any, str]:
         if self._torch is None:
@@ -418,8 +431,107 @@ class DualVitsSynthesizer:
 
     def _get_ara(self) -> tuple[Any, Any, set[str]]:
         if self._ara_bundle is None:
+            print(f"Arabic TTS engine: MMS ({self.config.ara_model})", flush=True)
             self._ara_bundle = self._load_vits(self.config.ara_model)
         return self._ara_bundle
+
+    def _resolve_ara_piper_bin(self) -> str | None:
+        if self._ara_piper_checked:
+            return self._ara_piper_bin_resolved
+        self._ara_piper_checked = True
+
+        if self.config.ara_engine == "mms":
+            return None
+
+        candidate = Path(self.config.ara_piper_bin)
+        resolved: str | None = None
+        if candidate.is_file():
+            resolved = str(candidate)
+        else:
+            resolved = shutil.which("piper")
+
+        if self.config.ara_engine == "piper" and resolved is None:
+            raise FileNotFoundError(
+                f"Piper binary not found at {self.config.ara_piper_bin!r} or on PATH."
+            )
+
+        self._ara_piper_bin_resolved = resolved
+        if resolved is not None:
+            print(
+                f"Arabic TTS engine: Piper ({resolved}, model={self.config.ara_piper_model})",
+                flush=True,
+            )
+        return resolved
+
+    def _ensure_ara_piper_model(self) -> Path:
+        if self._ara_piper_model_resolved is not None:
+            return self._ara_piper_model_resolved
+
+        model_path = Path(self.config.ara_piper_model)
+        config_path = Path(f"{model_path}.json")
+        if not (model_path.is_file() and config_path.is_file()):
+            from huggingface_hub import hf_hub_download
+
+            model_path.parent.mkdir(parents=True, exist_ok=True)
+            if not model_path.is_file():
+                cached_onnx = Path(
+                    hf_hub_download(
+                        repo_id=DEFAULT_ARA_PIPER_REPO,
+                        filename=DEFAULT_ARA_PIPER_SUBPATH,
+                    )
+                )
+                shutil.copy2(cached_onnx, model_path)
+            if not config_path.is_file():
+                cached_json = Path(
+                    hf_hub_download(
+                        repo_id=DEFAULT_ARA_PIPER_REPO,
+                        filename=f"{DEFAULT_ARA_PIPER_SUBPATH}.json",
+                    )
+                )
+                shutil.copy2(cached_json, config_path)
+
+        self._ara_piper_model_resolved = model_path
+        return model_path
+
+    def _run_piper_arabic(self, text: str, piper_bin: str) -> np.ndarray:
+        model_path = self._ensure_ara_piper_model()
+        length_scale = 1.0 / self.config.speaking_rate
+
+        with tempfile.TemporaryDirectory(prefix="kitab_piper_") as tmp_dir:
+            tmp_wav = Path(tmp_dir) / "ara.wav"
+            cmd = [
+                piper_bin,
+                "--model",
+                str(model_path),
+                "--length_scale",
+                f"{length_scale:.4f}",
+                "--output_file",
+                str(tmp_wav),
+            ]
+            subprocess.run(
+                cmd,
+                input=f"{text}\n",
+                text=True,
+                encoding="utf-8",
+                check=True,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.PIPE,
+            )
+            with wave.open(str(tmp_wav), "rb") as wf:
+                n_channels = wf.getnchannels()
+                sampwidth = wf.getsampwidth()
+                src_rate = wf.getframerate()
+                raw_frames = wf.readframes(wf.getnframes())
+
+        if sampwidth != 2:
+            raise ValueError(f"Expected 16-bit PCM WAV from Piper, got {sampwidth * 8}-bit")
+        pcm = np.frombuffer(raw_frames, dtype="<i2")
+        if n_channels > 1:
+            pcm = pcm.reshape(-1, n_channels).mean(axis=1)
+        audio = pcm.astype(np.float32) / 32768.0
+        if src_rate != SAMPLE_RATE:
+            audio = resample_linear(audio, src_rate=src_rate, dst_rate=SAMPLE_RATE)
+        return postprocess_segment(audio, sample_rate=SAMPLE_RATE)
 
     def _run_vits(self, text: str, tokenizer: Any, model: Any) -> np.ndarray:
         torch, device = self._ensure_torch()
@@ -439,6 +551,9 @@ class DualVitsSynthesizer:
         cleaned = text.strip()
         if not cleaned:
             return np.zeros(0, dtype=np.float32)
+        piper_bin = self._resolve_ara_piper_bin()
+        if piper_bin is not None:
+            return self._run_piper_arabic(cleaned, piper_bin)
         tokenizer, model, _ = self._get_ara()
         return self._run_vits(cleaned, tokenizer, model)
 
@@ -508,6 +623,25 @@ def build_arg_parser() -> argparse.ArgumentParser:
         help=f"HF model ID or local path for Arabic VITS (default: {DEFAULT_ARA_MODEL}).",
     )
     parser.add_argument(
+        "--ara-engine",
+        type=str,
+        choices=("auto", "piper", "mms"),
+        default="auto",
+        help="Arabic TTS engine: piper (harakat-accurate), mms, or auto (default: auto).",
+    )
+    parser.add_argument(
+        "--ara-piper-bin",
+        type=str,
+        default=DEFAULT_ARA_PIPER_BIN,
+        help=f"Path to Piper CLI binary for Arabic TTS (default: {DEFAULT_ARA_PIPER_BIN}).",
+    )
+    parser.add_argument(
+        "--ara-piper-model",
+        type=str,
+        default=DEFAULT_ARA_PIPER_MODEL,
+        help=f"Path to Piper Arabic ONNX model (default: {DEFAULT_ARA_PIPER_MODEL}).",
+    )
+    parser.add_argument(
         "--device",
         type=str,
         choices=("auto", "cuda", "cpu"),
@@ -551,6 +685,9 @@ def validate_args(args: argparse.Namespace) -> SynthesisConfig:
         speaking_rate=args.speaking_rate,
         pause_mid=args.pause_mid,
         pause_clause=args.pause_clause,
+        ara_engine=args.ara_engine,
+        ara_piper_bin=args.ara_piper_bin,
+        ara_piper_model=args.ara_piper_model,
     )
 
 

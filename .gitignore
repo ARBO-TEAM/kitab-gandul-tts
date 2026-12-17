@@ -5,6 +5,7 @@ models/
 *.wav
 *.mp4
 *.pdf
+!examples/*.pdf
 promo_video/audit_stills*/
 __pycache__/
 .venv/

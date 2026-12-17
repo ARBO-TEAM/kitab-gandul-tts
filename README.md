@@ -14,7 +14,8 @@ A 3-stage pipeline that turns Arabic kitab scans (PDF or page images) into OCR t
    - Menerjemahkan tiap klausa ke format `<matan arab> : <makna gandul jawa pesantren>` menggunakan model `gemma4_e2b_gandul_q4_k_m.gguf`.
    - Menyimpan hasil ke `output_bulk/results.jsonl` dan laporan `output_bulk/results.md`.
 3. **Stage 3 — Dual-TTS Jawa + Arab (`scripts/kitab_tts.py`, opsional `--tts`)**
-   - Membaca `results.jsonl` dan menyintesis matan Arab (`facebook/mms-tts-ara`) serta makna gandul Jawa (`facebook/mms-tts-jav`) dengan normalisasi pelafalan pesantren menjadi file `.wav` per halaman di `output_bulk/tts_wavs/`.
+   - Membaca `results.jsonl` dan menyintesis matan Arab menggunakan `rhasspy/piper-voices` (`ar_JO-kareem-medium` ONNX via Piper CLI yang membaca harakat secara offline, dengan fallback otomatis ke `facebook/mms-tts-ara`) serta makna gandul Jawa (`facebook/mms-tts-jav`) dengan normalisasi pelafalan pesantren menjadi file `.wav` per halaman di `output_bulk/tts_wavs/`.
+   - Pilihan engine Arab dapat diatur lewat `--ara-engine {auto,piper,mms}` (default: `auto`), `--ara-piper-bin`, dan `--ara-piper-model`. Model `ar_JO-kareem-medium.onnx` dan `.onnx.json` akan diunduh otomatis dari Hugging Face bila belum tersedia di path lokal.
 
 ## Instalasi / Setup
 
@@ -29,12 +30,14 @@ Pastikan tersedia:
 
 ## Contoh Penggunaan / Usage Examples
 
-### 1. PDF Kitab (halaman 1–5) + Makna Gandul + Dual-TTS
+### 1. PDF Kitab (halaman 1–3, contoh bawaan `examples/syarah_talim_sample.pdf`) + Makna Gandul + Dual-TTS
+
+Repositori ini menyertakan PDF contoh `examples/syarah_talim_sample.pdf` (3 halaman isi *Syarah Ta'lim al-Muta'allim*) untuk langsung mencoba pipeline:
 
 ```bash
 python3 scripts/run_kitab_pipeline.py \
-  --input path/to/kitab.pdf \
-  --pages 1-5 \
+  --input examples/syarah_talim_sample.pdf \
+  --pages 1-3 \
   --waraqa-workers 4 \
   --tts
 ```
@@ -78,4 +81,4 @@ Atau mode pengembangan dengan auto-reload:
 bun run dev
 ```
 
-Buka `http://localhost:3100` (atau atur port via `PORT=3200 bun run start`) untuk mengunggah PDF/foto kitab, memantau log pipeline WSL2 secara langsung, membaca hasil makna gandul, dan memutar audio Dual-TTS.
+Buka `http://localhost:3100` (atau atur port via `PORT=3200 bun run start`) untuk mengunggah PDF/foto kitab (misalnya `examples/syarah_talim_sample.pdf` — 3 halaman isi *Syarah Ta'lim al-Muta'allim*, atur rentang halaman `1-3` dan aktifkan opsi Dual-TTS), memantau log pipeline WSL2 secara langsung, membaca hasil makna gandul, dan memutar audio Dual-TTS.

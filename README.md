@@ -26,7 +26,24 @@ pip install -r requirements.txt
 Pastikan tersedia:
 - Binary `waraqa` (default: `/root/venv_waraqa/bin/waraqa`, atau atur via `--waraqa-bin`).
 - Binary `llama-server` dari `llama.cpp` (default: `/root/ocr-pegon-work/llama.cpp/build_cuda/bin/llama-server`, atau atur via `--server-bin`).
-- Model GGUF Gemma 4 Makna Gandul di `models/gemma4_e2b_gandul_q4_k_m.gguf` (atau atur via `--gemma-gguf`).
+- Model GGUF Gemma Makna Gandul di `models/gemma4_e2b_gandul_q4_k_m.gguf` (atau atur via `--gemma-gguf`).
+
+### Pilihan Model Makna Gandul (GGUF)
+
+| Model | Ukuran | Rekomendasi Perangkat | Hasil Uji |
+| --- | --- | --- | --- |
+| [`arbo-team/gemma-4-e2b-makna-gandul-gguf`](https://huggingface.co/arbo-team/gemma-4-e2b-makna-gandul-gguf) (`Q4_K_M`) | 3.24 GB | PC / GPU >= 6 GB VRAM (akurasi terbaik) | 0.60 dtk/klausa (RTX 5060 Ti) |
+| [`arbo-team/gemma-3-1b-makna-gandul-gguf`](https://huggingface.co/arbo-team/gemma-3-1b-makna-gandul-gguf) (`Q6_K`) | 973 MB | Alternatif ringan & oke untuk laptop GPU 2 GB VRAM | VRAM 1.047/2.048 MiB, 4.43 dtk/klausa (MX150 2 GB) |
+
+Untuk menjalankan pipeline memakai model ringan `Gemma 3 1B v4 Q6_K`, cukup arahkan flag `--gemma-gguf`:
+
+```bash
+python3 scripts/run_kitab_pipeline.py \
+  --input examples/syarah_talim_sample.pdf \
+  --pages 1-3 \
+  --gemma-gguf models/gemma3_1b_gandul_v4_q6_k.gguf \
+  --tts
+```
 
 ## Contoh Penggunaan / Usage Examples
 
